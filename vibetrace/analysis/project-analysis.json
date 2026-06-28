@@ -1,0 +1,145 @@
+{
+  "project_name": "Tiny World Builder",
+  "author": "jasonkneen",
+  "repo": "https://github.com/jasonkneen/tiny-world-builder",
+  "analysis_version": "1.0",
+  "generated_at": "2026-06-29T12:00:00Z",
+
+  "summary": {
+    "one_liner": "浏览器内自包含的 3D 体素世界编辑器——建造、雕塑、飞行、分享微型世界",
+    "scale": "~40k 行 JS（36 个模块）+ ~5.2k 行 CSS，单 HTML 入口",
+    "tech_stack": {
+      "language": "Vanilla JavaScript ES6+",
+      "3d_engine": "Three.js r128（自托管 vendor/three/）",
+      "styling": "纯 CSS（styles/tiny-world.css）",
+      "bundler": "无——36 个 <script> 标签按编号顺序加载，共享全局作用域",
+      "runtime_deps": "零 npm 运行时依赖，纯静态 HTML",
+      "multiplayer": "PartyKit（WebSocket 服务器）",
+      "backend": "Netlify Functions（认证/钱包/世界保存）",
+      "database": "PostgreSQL（Netlify Database）",
+      "deployment": "Vercel / Netlify 静态站点",
+      "ai_integration": "Claude Agent SDK + OpenAI Responses API"
+    },
+    "architecture_decisions": [
+      {
+        "decision": "单 HTML 文件 + 多模块 <script> 标签（无 bundler）",
+        "why": "开发迭代极快，36 个模块按 00~99 编号顺序加载，加载顺序即架构图"
+      },
+      {
+        "decision": "world[x][z] 意图层 + cellMeshes['x,z'] 渲染层 + setCell() 唯一入口",
+        "why": "数据与渲染彻底分离。意图层是纯数据，渲染层是 Three.js 对象，中间通过 setCell 统一写入"
+      },
+      {
+        "decision": "Three.js r128 版本锁定",
+        "why": "后续版本改了大量材质/阴影 API，锁定版本避免兼容性地狱，且所有材质共享复用"
+      },
+      {
+        "decision": "自托管所有依赖（vendor/three/）",
+        "why": "不依赖 CDN，离线可运行，部署零风险"
+      },
+      {
+        "decision": "按编号分段模块 + section comment（// -------- name --------）",
+        "why": "00-prelude.js → 99-late-boot.js 对应骨架→血肉→器官→表皮→神经的演进路径"
+      }
+    ],
+    "design_patterns": [
+      {
+        "pattern": "单一入口点（Facade）",
+        "usage": "setCell(x, z, opts) — 整个应用唯一的数据写入入口"
+      },
+      {
+        "pattern": "工厂模式（Factory）",
+        "usage": "makeTile()、makeHouseObj()、makeTreeObj() 系列工厂函数，OBJECT_FACTORIES 映射表"
+      },
+      {
+        "pattern": "注册表模式（Registry）",
+        "usage": "TOOLS 数组 + TOOL_GROUPS 分组，工具栏从注册表动态生成"
+      },
+      {
+        "pattern": "观察者模式（Observer）",
+        "usage": "邻接感知系统——放入 fence/house/rock → ADJACENCY_KINDS 检测 → 自动重渲染邻居"
+      },
+      {
+        "pattern": "享元模式（Flyweight）",
+        "usage": "M.* 全局材质对象共享 + geomCache(Map) 几何体缓存，64 个方块共享 1 个 BoxGeometry"
+      },
+      {
+        "pattern": "命令队列（Command Queue）",
+        "usage": "dropAnims 队列——新 tile/object 按序 drop-in 动画"
+      }
+    ],
+    "workflow": "先搭建渲染核心(00~03) → 加入数据层(05,10) → 实现工具系统(19) → 叠加物件工厂(06,07) → 粒子/天气特效(23,24,39) → 持久化+AI生成(26,28,29) → 多人游戏+账号(38,42,47~52) → 高级玩法(34,41,55,61,62)"
+  },
+
+  "versions": [
+    {
+      "id": "v0.1",
+      "name": "渲染骨架",
+      "goal": "搭建 Three.js 场景、双相机、光照、渲染循环",
+      "source_files": ["00-prelude.js", "01-render-core.js", "02-cameras-lighting.js", "03-geometry-materials.js"],
+      "key_patterns": ["共享材质 M.*", "几何体缓存 geomCache", "双相机(ortho+persp)", "requestAnimationFrame 渲染循环"],
+      "author_intent": "先建立可生长的地基，基础设施一次性到位",
+      "estimated_steps": 4
+    },
+    {
+      "id": "v0.2",
+      "name": "数据层 + 多地形",
+      "goal": "建立 world[x][z] + cellMeshes + setCell() 架构契约，支持 8 种地形",
+      "source_files": ["05-tile-factory.js", "10-world-data.js", "17-tile-renderers.js"],
+      "key_patterns": ["数据与渲染分离", "setCell() 唯一入口", "terrain→材质映射", "water 下沉+透明"],
+      "author_intent": "建立项目最重要的架构契约——永远不要直接操作 world 或 cellMeshes",
+      "estimated_steps": 3
+    },
+    {
+      "id": "v0.3",
+      "name": "工具系统 + 物件放置 + 邻接感知",
+      "goal": "TOOLS 注册表、物件工厂、邻接感知重渲染、分组工具栏",
+      "source_files": ["19-tools-toolbar.js", "06-history-object-factories.js", "07-house-primitives.js"],
+      "key_patterns": ["TOOLS 注册表", "OBJECT_FACTORIES 映射", "renderCellObject 独立函数", "ADJACENCY_KINDS + get4Neighbors", "TOOL_GROUPS 分组折叠"],
+      "author_intent": "工具系统是可扩展的——加新物件只需加 TOOLS 条目+工厂函数，不改其他代码",
+      "estimated_steps": 5
+    },
+    {
+      "id": "v0.4",
+      "name": "邻接合并 + 更多物件类型",
+      "goal": "真正的房子 L/T/+/方形合并、fence/bridge/crop/cow/sheep、buildingType/fenceSide/terrainOverride",
+      "source_files": ["07-house-primitives.js", "06-history-object-factories.js"],
+      "key_patterns": ["BFS 集群检测", "tryComposite/trySquare", "buildingType 样式变体"],
+      "estimated_steps": 5
+    },
+    {
+      "id": "v0.5",
+      "name": "粒子/天气/大气特效",
+      "goal": "云层、雨雪粒子、时间系统、烟雾",
+      "source_files": ["23-particles-clouds.js", "39-atmosphere-effects.js", "45-shader-fx.js"],
+      "estimated_steps": 4
+    },
+    {
+      "id": "v0.6",
+      "name": "持久化 + AI 生成",
+      "goal": "世界导入导出、localStorage 多存档、AI 自动生成",
+      "source_files": ["29-persistence-api.js", "26-ai-generation.js", "28-generate-panel-agent.js"],
+      "estimated_steps": 4
+    },
+    {
+      "id": "v0.7",
+      "name": "多人游戏 + 账号系统",
+      "goal": "PartyKit WebSocket 实时协作、Netlify 认证、钱包登录",
+      "source_files": ["38-multiplayer-partykit.js", "42-account-wallet-players.js", "47~52-worlds-*.js"],
+      "estimated_steps": 5
+    },
+    {
+      "id": "v0.8",
+      "name": "高级玩法",
+      "goal": "飞行模拟、赛道竞速、CCTV 监控、星门传送、WebXR",
+      "source_files": ["34-flight-sim.js", "41-flight-combat.js", "55-stargate.js", "61-tinyverse-race-track.js", "62-cctv-truman.js"],
+      "estimated_steps": 5
+    }
+  ],
+
+  "teaching_strategy": {
+    "order": "按版本顺序教学，每个版本内部按文件依赖关系引导",
+    "emphasis": "重点讲解 setCell 架构契约(v0.2)和 TOOLS 注册表模式(v0.3)——这是项目的骨架",
+    "skip_if_complex": "用户基础较弱时跳过 BFS 集群检测、shader、多人协议等细节"
+  }
+}
