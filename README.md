@@ -34,7 +34,7 @@
 ```bash
 # 1. 安装 Skill
 mkdir -p .claude/skills
-git clone https://github.com/AightZhen/vibetrace.git .claude/skills/vibetrace
+git clone https://github.com/AIGHT-Zhen/VibeTrace.git .claude/skills/vibetrace
 
 # 2. 在 Claude Code 中启动
 用 vibetrace 分析这个项目
