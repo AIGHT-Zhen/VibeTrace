@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VibeTrace 知识问答面板</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface-hover: #222530;
+    --border: #2a2d3a;
+    --text: #e1e4eb;
+    --text-secondary: #8b8fa7;
+    --accent: #6c9fff;
+    --accent-dim: #4a7de0;
+    --success: #4caf93;
+    --warning: #f0a050;
+    --danger: #e0556a;
+    --radius: 8px;
+    --radius-sm: 4px;
+    --shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: var(--shadow);
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    font-size: 20px; font-weight: 700;
+    color: var(--accent); letter-spacing: -0.5px;
+  }
+  .session-info { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-secondary); }
+  .session-info input {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 4px 8px; border-radius: var(--radius-sm);
+    font-size: 13px; width: 140px;
+  }
+  .session-info input:focus { outline: none; border-color: var(--accent); }
+  .header-right { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 6px 14px; border-radius: var(--radius-sm); font-size: 13px;
+    border: 1px solid var(--border); cursor: pointer; transition: all .15s;
+    background: var(--surface); color: var(--text); white-space: nowrap;
+  }
+  .btn:hover { background: var(--surface-hover); }
+  .btn-primary { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
+  .btn-primary:hover { background: var(--accent); }
+  .btn-success { background: #2a5a47; border-color: var(--success); color: var(--success); }
+  .btn-success:hover { background: var(--success); color: #fff; }
+  .btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: #fff; }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover { color: var(--text); background: var(--surface-hover); }
+  .btn-ai { background: #2a1a4e; border-color: #6c4dc0; color: #b39dff; }
+  .btn-ai:hover { background: #4a2a7e; color: #fff; }
+  .btn-import { background: #1a3a2e; border-color: var(--success); color: var(--success); }
+  .btn-import:hover { background: #2a5a47; color: #fff; }
+  .btn-fire {
+    background: linear-gradient(135deg, #e0552a, #d4441c);
+    border-color: #f06040; color: #fff; font-weight: 600;
+    padding: 8px 18px; font-size: 14px;
+    animation: firePulse 2s ease-in-out infinite;
+  }
+  .btn-fire:hover {
+    background: linear-gradient(135deg, #f0683a, #e0552a);
+    border-color: #f08060; box-shadow: 0 0 16px rgba(240,80,40,0.4);
+  }
+  @keyframes firePulse {
+    0%, 100% { box-shadow: 0 0 4px rgba(240,80,40,0.3); }
+    50% { box-shadow: 0 0 14px rgba(240,80,40,0.6); }
+  }
+  .btn-sm { padding: 3px 10px; font-size: 12px; }
+
+  /* ── Main ── */
+  .main { max-width: 900px; margin: 0 auto; padding: 24px; }
+
+  /* ── Quick Actions Bar ── */
+  .quick-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .quick-bar .bar-label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .quick-bar .pending-dot {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+  }
+  .quick-bar .pending-dot.has-pending { background: var(--warning); box-shadow: 0 0 6px var(--warning); }
+  .quick-bar .pending-dot.no-pending { background: var(--success); }
+
+  /* ── Input Area ── */
+  .input-area {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+  .input-area label {
+    display: block; font-size: 13px; color: var(--text-secondary);
+    margin-bottom: 8px; font-weight: 600;
+  }
+  .input-row { display: flex; gap: 8px; }
+  .input-row textarea {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 12px; border-radius: var(--radius-sm);
+    font-size: 14px; font-family: inherit; resize: vertical; min-height: 60px;
+    transition: border-color .15s; line-height: 1.5;
+  }
+  .input-row textarea:focus { outline: none; border-color: var(--accent); }
+  .input-row textarea::placeholder { color: #555; }
+  .input-actions { display: flex; flex-direction: column; gap: 6px; justify-content: flex-end; }
+  .input-hint { font-size: 11px; color: var(--text-secondary); margin-top: 6px; }
+
+  /* ── Batch Input ── */
+  .batch-toggle { margin-top: 8px; }
+  .batch-area { display: none; margin-top: 8px; }
+  .batch-area.show { display: block; }
+  .batch-area textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 12px; border-radius: var(--radius-sm);
+    font-size: 14px; font-family: inherit; resize: vertical; min-height: 100px; line-height: 1.5;
+  }
+  .batch-area textarea:focus { outline: none; border-color: var(--accent); }
+  .batch-actions { margin-top: 8px; display: flex; gap: 8px; }
+
+  /* ── Import Modal ── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 700px;
+    width: 95%;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal h3 { margin-bottom: 8px; font-size: 16px; }
+  .modal .modal-desc { font-size: 12px; color: var(--text-secondary); margin-bottom: 12px; }
+  .modal textarea {
+    flex: 1; min-height: 200px; background: var(--bg);
+    border: 1px solid var(--border); color: var(--text);
+    padding: 12px; border-radius: var(--radius-sm);
+    font-size: 13px; font-family: "Cascadia Code", "Fira Code", monospace;
+    line-height: 1.5; resize: vertical; white-space: pre-wrap;
+  }
+  .modal textarea:focus { outline: none; border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+  .modal .parse-status { font-size: 12px; margin-top: 6px; min-height: 18px; }
+
+  /* ── Progress Bar ── */
+  .progress-bar-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px;
+    margin-bottom: 20px; display: flex; align-items: center; gap: 12px;
+  }
+  .progress-label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .progress-track { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s ease; }
+  .progress-nums { font-size: 13px; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* ── QA List ── */
+  .qa-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .qa-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .qa-card:hover { border-color: #3a3d50; }
+  .qa-card.expanded { border-color: var(--accent-dim); box-shadow: 0 0 0 1px var(--accent-dim); }
+
+  .qa-card.status-pending { border-left: 3px solid #555; }
+  .qa-card.status-answered { border-left: 3px solid var(--warning); }
+  .qa-card.status-read { border-left: 3px solid var(--success); }
+  .qa-card.status-followup { border-left: 3px solid var(--accent); }
+
+  .qa-card-header {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 16px; cursor: pointer;
+  }
+  .qa-number {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: var(--bg); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: var(--text-secondary); flex-shrink: 0;
+  }
+  .qa-card.status-read .qa-number { background: var(--success); color: #fff; border-color: var(--success); }
+  .qa-card.status-followup .qa-number { background: var(--accent-dim); color: #fff; border-color: var(--accent-dim); }
+  .qa-card.status-answered .qa-number { background: var(--warning); color: #fff; border-color: var(--warning); }
+  .qa-card-content { flex: 1; min-width: 0; }
+  .qa-question { font-size: 14px; color: var(--text); line-height: 1.5; word-break: break-word; }
+  .qa-meta { display: flex; gap: 8px; align-items: center; margin-top: 4px; font-size: 11px; flex-wrap: wrap; }
+  .qa-status-badge { padding: 1px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+  .qa-status-badge.pending { background: #333; color: #888; }
+  .qa-status-badge.answered { background: #3d2e1a; color: var(--warning); }
+  .qa-status-badge.read { background: #1a3d2e; color: var(--success); }
+  .qa-status-badge.followup { background: #1a2a4a; color: var(--accent); }
+  .qa-timestamp { color: var(--text-secondary); }
+  .qa-card-actions { display: flex; gap: 4px; flex-shrink: 0; align-items: center; }
+
+  /* ── Card Body ── */
+  .qa-card-body { display: none; padding: 0 16px 16px; }
+  .qa-card.expanded .qa-card-body { display: block; }
+
+  .qa-answer-section { margin-top: 4px; }
+  .qa-answer-label {
+    font-size: 12px; font-weight: 600; color: var(--text-secondary);
+    margin-bottom: 6px; display: flex; align-items: center; gap: 6px;
+  }
+  .qa-answer-label::before {
+    content: ''; display: inline-block; width: 4px; height: 14px;
+    background: var(--accent); border-radius: 2px;
+  }
+  .qa-answer-text {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px;
+    font-size: 14px; color: var(--text); line-height: 1.7;
+    min-height: 60px; white-space: pre-wrap; word-break: break-word;
+  }
+  .qa-answer-text:empty::before { content: '等待 AI 回答...'; color: #555; }
+
+  /* ── Markdown 渲染样式 ── */
+  .qa-answer-md {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px 16px;
+    font-size: 14px; color: var(--text); line-height: 1.8;
+    min-height: 60px; word-break: break-word;
+  }
+  .qa-answer-md:empty::before { content: '等待 AI 回答...'; color: #555; }
+  .qa-answer-md h1, .qa-answer-md h2, .qa-answer-md h3 { margin: 12px 0 6px; color: var(--accent); }
+  .qa-answer-md h2 { font-size: 16px; }
+  .qa-answer-md h3 { font-size: 14px; }
+  .qa-answer-md p { margin: 4px 0 8px; }
+  .qa-answer-md ul, .qa-answer-md ol { margin: 4px 0 8px; padding-left: 20px; }
+  .qa-answer-md li { margin: 2px 0; }
+  .qa-answer-md table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13px; }
+  .qa-answer-md th, .qa-answer-md td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  .qa-answer-md th { background: var(--surface-hover); color: var(--accent); font-weight: 600; }
+  .qa-answer-md td { background: var(--bg); }
+  .qa-answer-md code {
+    background: #1a1d2e; color: #e8b86d; padding: 2px 6px;
+    border-radius: 3px; font-size: 13px; font-family: "Cascadia Code","Fira Code",monospace;
+  }
+  .qa-answer-md pre {
+    background: #11131e; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 12px 14px; overflow-x: auto; margin: 8px 0; line-height: 1.5;
+  }
+  .qa-answer-md pre code { background: transparent; color: #c9d1d9; padding: 0; }
+  .qa-answer-md blockquote {
+    border-left: 3px solid var(--accent-dim); padding: 6px 12px;
+    margin: 8px 0; color: var(--text-secondary); background: var(--surface-hover);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .qa-answer-md strong { color: #fff; }
+  .qa-answer-md hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .qa-answer-md a { color: var(--accent); }
+
+  /* 编辑模式 textarea */
+  .qa-answer-edit { display: none; }
+  .qa-answer-edit textarea {
+    width: 100%; background: var(--bg); border: 1px solid var(--accent-dim);
+    color: var(--text); padding: 12px 14px; border-radius: var(--radius-sm);
+    font-size: 14px; font-family: "Cascadia Code","Fira Code",monospace;
+    line-height: 1.6; resize: vertical; min-height: 120px;
+  }
+  .qa-answer-edit textarea:focus { outline: none; }
+
+  /* ── Follow-up ── */
+  .followup-section { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .followup-toggle {
+    font-size: 12px; color: var(--accent); cursor: pointer; background: none;
+    border: none; display: flex; align-items: center; gap: 4px;
+  }
+  .followup-toggle:hover { color: #8ab4ff; }
+  .followup-toggle .arrow { transition: transform .2s; display: inline-block; }
+  .followup-toggle.open .arrow { transform: rotate(90deg); }
+  .followup-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .followup-item { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 14px; }
+  .followup-q { font-size: 13px; color: var(--accent); margin-bottom: 4px; font-weight: 500; }
+  .followup-a { font-size: 13px; color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+  .followup-input-row { display: flex; gap: 6px; margin-top: 8px; }
+  .followup-input-row input {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 10px; border-radius: var(--radius-sm);
+    font-size: 13px; font-family: inherit;
+  }
+  .followup-input-row input:focus { outline: none; border-color: var(--accent); }
+  .followup-input-row input::placeholder { color: #555; }
+
+  /* ── Empty State ── */
+  .empty-state { text-align: center; padding: 48px 24px; color: var(--text-secondary); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty-title { font-size: 16px; margin-bottom: 6px; color: var(--text); }
+  .empty-desc { font-size: 13px; line-height: 1.6; }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 10px 18px; border-radius: var(--radius-sm);
+    font-size: 13px; color: var(--text); z-index: 300;
+    box-shadow: var(--shadow); animation: slideIn .25s ease;
+  }
+  @keyframes slideIn {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .main { padding: 12px; }
+    .header { padding: 10px 14px; }
+    .header-right { flex-wrap: wrap; }
+    .quick-bar { padding: 10px 12px; }
+    .input-row { flex-direction: column; }
+    .input-actions { flex-direction: row; }
+    .qa-card-header { padding: 10px 12px; }
+    .qa-card-actions { flex-direction: column; }
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+  /* ── Bridge Status Indicator ── */
+  .bridge-indicator {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 12px; padding: 2px 10px; border-radius: 10px;
+    margin-left: 4px; white-space: nowrap;
+  }
+  .bridge-indicator.online { background: #1a3d2e; color: var(--success); }
+  .bridge-indicator.offline { background: #3d1a1a; color: var(--danger); }
+  .bridge-indicator .dot {
+    width: 6px; height: 6px; border-radius: 50%; display: inline-block;
+  }
+  .bridge-indicator.online .dot { background: var(--success); box-shadow: 0 0 4px var(--success); }
+  .bridge-indicator.offline .dot { background: var(--danger); }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div class="header">
+  <div class="header-left">
+    <span class="logo">溯 Q&A</span>
+    <div class="session-info">
+      <span>项目:</span>
+      <input type="text" id="projectName" placeholder="项目名称">
+      <span>版本:</span>
+      <input type="text" id="versionTag" placeholder="v0.1" style="width:70px">
+      <span class="bridge-indicator" id="bridgeStatus" style="margin-left:10px">
+        <span class="dot"></span>
+        <span id="bridgeStatusText">检测中...</span>
+      </span>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="btn btn-sm" id="btnRefresh" onclick="manualRefresh()" title="从服务器同步最新数据">🔄 刷新</button>
+    <button class="btn btn-sm" onclick="collapseAll()">📂 折叠</button>
+    <button class="btn btn-sm" onclick="expandAll()">📖 展开</button>
+    <button class="btn btn-success btn-sm" onclick="openExportModal()">📤 导出 MD</button>
+    <button class="btn btn-danger btn-sm" onclick="clearAll()">🗑 清空</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── Quick Actions Bar ── -->
+  <div class="quick-bar" id="quickBar">
+    <span class="bar-label">快捷操作:</span>
+    <button class="btn btn-fire" onclick="notifyAI()" title="一键复制触发词，切到 CLI 粘贴即可让 AI 回答">
+      🚀 通知 AI 回答
+    </button>
+    <span style="color:var(--border);margin:0 4px;">|</span>
+    <button class="btn btn-ai" onclick="copyQuestionsPrompt()" title="复制所有待回答问题，粘贴到 CLI 让 AI 回答">
+      🤖 复制提问给AI
+    </button>
+    <button class="btn btn-import" onclick="openImportModal()" title="把 AI 回答的 JSON 粘贴进来">
+      📥 导入AI回答
+    </button>
+    <button class="btn btn-sm" onclick="exportJSON()" title="下载 qa-data.json 到本地">
+      💾 导出JSON
+    </button>
+    <button class="btn btn-sm" onclick="importJSONFile()" title="从本地 qa-data.json 文件导入">
+      📂 加载JSON
+    </button>
+    <span id="workflowHint" style="margin-left:auto;font-size:12px;color:var(--text-secondary);"></span>
+    <span style="margin-left:8px;font-size:12px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+      <span class="pending-dot" id="quickPendingDot"></span>
+      <span id="quickPendingText"></span>
+    </span>
+  </div>
+
+  <!-- ── Input Area ── -->
+  <div class="input-area">
+    <label>✏️ 输入你的问题</label>
+    <div class="input-row">
+      <textarea id="questionInput" placeholder="例如：WebGLRenderer 是干什么的？为什么每个面要单独设置材质？..." rows="2"></textarea>
+      <div class="input-actions">
+        <button class="btn btn-primary" onclick="addQuestion()" title="Ctrl+Enter">提交</button>
+      </div>
+    </div>
+    <div class="input-hint">💡 Ctrl+Enter 快捷提交 · 所有数据自动保存到浏览器本地存储 · <b>点「🤖 复制提问给AI」即可让AI批量回答</b></div>
+
+    <div class="batch-toggle">
+      <button class="btn btn-ghost btn-sm" onclick="toggleBatch()" id="batchToggleBtn">📋 批量输入模式</button>
+    </div>
+    <div class="batch-area" id="batchArea">
+      <textarea id="batchInput" placeholder="每行一个问题，批量提交&#10;例如：&#10;WebGLRenderer 是干什么的？&#10;为什么要用共享材质？" rows="5"></textarea>
+      <div class="batch-actions">
+        <button class="btn btn-primary btn-sm" onclick="addBatchQuestions()">批量提交</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleBatch()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Progress ── -->
+  <div class="progress-bar-wrap" id="progressWrap" style="display:none">
+    <span class="progress-label">📊 进度</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <span class="progress-nums" id="progressNums">0/0</span>
+  </div>
+
+  <!-- ── QA List ── -->
+  <div class="qa-list" id="qaList"></div>
+
+  <div class="empty-state" id="emptyState">
+    <div class="empty-icon">💬</div>
+    <div class="empty-title">还没有问题</div>
+    <div class="empty-desc">
+      在上方输入框写下疑问，所有数据自动保存<br>
+      点 <b>「🤖 复制提问给AI」</b> → 粘贴到 CLI → AI 批量回答<br>
+      点 <b>「📥 导入AI回答」</b> → 粘贴 AI 的 JSON → 答案自动填入
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Import Modal ── -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <h3>📥 导入 AI 回答</h3>
+    <p class="modal-desc">
+      将 AI 输出的 JSON 回答粘贴到下方（从 <code>---BEGIN_ANSWERS---</code> 到 <code>---END_ANSWERS---</code> 之间的内容）<br>
+      也支持直接粘贴完整的 qa-data.json 内容。
+    </p>
+    <textarea id="importTextarea" placeholder="粘贴 AI 回答的 JSON..."></textarea>
+    <div class="parse-status" id="parseStatus"></div>
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="closeImportModal()">取消</button>
+      <button class="btn btn-sm" onclick="autoDetectClipboard()">📋 自动检测剪贴板</button>
+      <button class="btn btn-import" onclick="importAnswers()">✅ 导入回答</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Hidden file input ── -->
+<input type="file" id="fileInput" accept=".json" style="display:none" onchange="handleFileLoad(event)">
+
+<!-- ── Export Modal ── -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <h3>📤 导出为 knowledge.md</h3>
+    <p class="modal-desc">只导出已标记"已读完"的问题。可直接粘贴到 knowledge.md。</p>
+    <pre id="exportContent" style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px;font-size:13px;font-family:monospace;line-height:1.5;white-space:pre-wrap;color:var(--text);max-height:50vh;overflow:auto;"></pre>
+    <div class="modal-actions">
+      <button class="btn btn-sm" onclick="closeExportModal()">关闭</button>
+      <button class="btn btn-success btn-sm" onclick="copyExport()">📋 复制到剪贴板</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// VibeTrace Q&A Panel v2.0 — Clipboard-Integrated Workflow
+// 零配置、零依赖、纯浏览器原生能力
+// ═══════════════════════════════════════════════════════════
+
+const STORAGE_KEY = 'vibetrace_qa_data';
+let data = { project: '', version: '', questions: [] };
+
+// ═══════════════════════════════════════════════════════════
+// Bridge Mode — HTTP 桥接层（优先于 localStorage）
+// ═══════════════════════════════════════════════════════════
+
+const BRIDGE_BASE = window.location.origin;
+let bridgeAvailable = false;
+let lastKnownTimestamp = '';
+let pollTimer = null;
+
+// 探测桥接服务器
+async function detectBridge() {
+  try {
+    const resp = await fetch(`${BRIDGE_BASE}/api/health`, { signal: AbortSignal.timeout(2000) });
+    if (resp.ok) {
+      const info = await resp.json();
+      bridgeAvailable = true;
+      updateBridgeUI(info);
+      return true;
+    }
+  } catch(e) { /* bridge 不可用，静默 fallback */ }
+  bridgeAvailable = false;
+  updateBridgeUI(null);
+  return false;
+}
+
+// 更新桥接状态指示器
+function updateBridgeUI(info) {
+  const el = document.getElementById('bridgeStatus');
+  const text = document.getElementById('bridgeStatusText');
+  const hint = document.getElementById('workflowHint');
+  if (!el || !text) return;
+
+  if (bridgeAvailable && info) {
+    el.className = 'bridge-indicator online';
+    const pending = info.pending || 0;
+    text.textContent = pending > 0 ? `桥接·${pending}待答` : '桥接·在线';
+    if (hint) {
+      hint.textContent = '🔗 桥接模式：写问题 → CLI说"我写好了" → AI自动回答';
+    }
+  } else {
+    el.className = 'bridge-indicator offline';
+    text.textContent = '离线模式';
+    if (hint) {
+      hint.textContent = '💾 离线模式：写问题 → 🤖复制提问 → 粘贴CLI → 📥导入回答';
+    }
+  }
+}
+
+// 从服务器加载数据
+async function bridgeLoad() {
+  if (!bridgeAvailable) return null;
+  try {
+    const resp = await fetch(`${BRIDGE_BASE}/api/qa`, { signal: AbortSignal.timeout(3000) });
+    if (resp.ok) return await resp.json();
+  } catch(e) {
+    bridgeAvailable = false;
+    updateBridgeUI(null);
+    stopPolling();
+  }
+  return null;
+}
+
+// 保存数据到服务器
+async function bridgeSave(newData) {
+  if (!bridgeAvailable) return false;
+  try {
+    const resp = await fetch(`${BRIDGE_BASE}/api/qa`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newData),
+      signal: AbortSignal.timeout(3000)
+    });
+    if (resp.ok) {
+      const result = await resp.json();
+      lastKnownTimestamp = result.lastModified || new Date().toISOString();
+      return true;
+    }
+  } catch(e) {
+    bridgeAvailable = false;
+    updateBridgeUI(null);
+    stopPolling();
+  }
+  return false;
+}
+
+// 轮询检查远程数据变更
+async function pollBridge() {
+  // 用户正在编辑时不刷新
+  const active = document.activeElement;
+  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' ||
+      active.getAttribute('contenteditable') === 'true')) {
+    return;
+  }
+
+  const remote = await bridgeLoad();
+  if (!remote || !remote.questions) return;
+
+  if (remote.lastModified && remote.lastModified !== lastKnownTimestamp) {
+    lastKnownTimestamp = remote.lastModified;
+    data = remote;
+    document.getElementById('projectName').value = data.project || '';
+    document.getElementById('versionTag').value = data.version || '';
+    render();
+  }
+}
+
+function startPolling() {
+  if (!bridgeAvailable) return;
+  stopPolling();
+  pollTimer = setInterval(pollBridge, 3000);
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function manualRefresh() {
+  if (!bridgeAvailable) {
+    showToast('⚠️ 桥接服务器未连接，无法刷新');
+    return;
+  }
+  const remote = await bridgeLoad();
+  if (remote && remote.questions) {
+    data = remote;
+    lastKnownTimestamp = remote.lastModified || '';
+    document.getElementById('projectName').value = data.project || '';
+    document.getElementById('versionTag').value = data.version || '';
+    render();
+    showToast('🔄 已从服务器同步');
+  } else {
+    showToast('⚠️ 同步失败，桥接服务器可能已断开');
+  }
+}
+
+// ========== 数据持久化 (localStorage) ==========
+// 桥接模式：优先从服务器读，localStorage 作为 fallback 缓存
+// 离线模式：仅使用 localStorage
+async function loadData() {
+  // 1. 先尝试桥接服务器
+  if (bridgeAvailable) {
+    const remote = await bridgeLoad();
+    if (remote && remote.questions) {
+      // 同步到 localStorage 作为离线缓存
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+      return remote;
+    }
+  }
+  // 2. Fallback: localStorage
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return { project: '', version: '', questions: [] };
+}
+
+async function saveData() {
+  if (bridgeAvailable) {
+    await bridgeSave(data);
+  }
+  // 始终写 localStorage 作为本地缓存
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ========== 初始化 ==========
+async function init() {
+  // 先探测桥接服务器
+  await detectBridge();
+
+  // 加载数据（桥接优先，localStorage fallback）
+  data = await loadData();
+
+  document.getElementById('projectName').value = data.project || '';
+  document.getElementById('versionTag').value = data.version || '';
+
+  document.getElementById('projectName').addEventListener('input', async () => {
+    data.project = document.getElementById('projectName').value.trim();
+    await saveData();
+  });
+  document.getElementById('versionTag').addEventListener('input', async () => {
+    data.version = document.getElementById('versionTag').value.trim();
+    await saveData();
+  });
+
+  render();
+
+  // 桥接模式下启动轮询
+  if (bridgeAvailable) {
+    startPolling();
+  }
+}
+
+// ========== 渲染 ==========
+function render() {
+  const list = document.getElementById('qaList');
+  const empty = document.getElementById('emptyState');
+  const progress = document.getElementById('progressWrap');
+
+  if (data.questions.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    progress.style.display = 'none';
+    updateQuickBar();
+    return;
+  }
+
+  empty.style.display = 'none';
+
+  const total = data.questions.length;
+  const done = data.questions.filter(q => q.status === 'read' || q.status === 'followup').length;
+  const answered = data.questions.filter(q => q.status === 'answered').length;
+  const pct = total > 0 ? Math.round(((done + answered * 0.5) / total) * 100) : 0;
+  progress.style.display = 'flex';
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressNums').textContent = `${done}/${total} 已读`;
+
+  list.innerHTML = data.questions.map((q, i) => {
+    const statusClass = `status-${q.status}`;
+    const isExpanded = q.expanded !== false;
+    const expandClass = isExpanded ? 'expanded' : '';
+
+    const statusLabels = {
+      pending:  { text: '待回答', cls: 'pending' },
+      answered: { text: '已回答', cls: 'answered' },
+      read:     { text: '已读完', cls: 'read' },
+      followup: { text: '有追问', cls: 'followup' },
+    };
+    const badge = statusLabels[q.status] || statusLabels.pending;
+
+    const time = q.createdAt
+      ? new Date(q.createdAt).toLocaleString('zh-CN', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' })
+      : '';
+
+    const followups = (q.followups || []);
+    const followupOpen = q.followupOpen || false;
+
+    const followupHTML = `
+      <div class="followup-section">
+        <button class="followup-toggle ${followupOpen ? 'open' : ''}"
+                onclick="event.stopPropagation(); toggleFollowup(${i})">
+          <span class="arrow">▶</span> 追问 (${followups.length})
+        </button>
+        ${followupOpen ? `
+          <div class="followup-list">
+            ${followups.map((f, fi) => `
+              <div class="followup-item">
+                <div class="followup-q">🔍 ${escHtml(f.question)}</div>
+                <div class="followup-a" contenteditable="true"
+                     onblur="updateFollowup(${i}, ${fi}, 'answer', this.innerText)"
+                     onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();this.blur();}">${escHtml(f.answer || '')}</div>
+                <div style="margin-top:4px;">
+                  <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); removeFollowup(${i}, ${fi})">🗑</button>
+                </div>
+              </div>
+            `).join('')}
+            <div class="followup-input-row">
+              <input type="text" id="followupInput${i}" placeholder="输入追问..."
+                     onkeydown="if(event.key==='Enter'){event.stopPropagation(); addFollowup(${i});}">
+              <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); addFollowup(${i})">追问</button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    return `
+      <div class="qa-card ${statusClass} ${expandClass}" id="card${i}" draggable="true">
+        <div class="qa-card-header" onclick="toggleCard(${i})">
+          <div class="qa-number">${i + 1}</div>
+          <div class="qa-card-content">
+            <div class="qa-question">${escHtml(q.question)}</div>
+            <div class="qa-meta">
+              <span class="qa-status-badge ${badge.cls}">${badge.text}</span>
+              ${time ? `<span class="qa-timestamp">${time}</span>` : ''}
+            </div>
+          </div>
+          <div class="qa-card-actions" onclick="event.stopPropagation()">
+            ${q.status === 'pending' || q.status === 'answered' ? `
+              <button class="btn btn-success btn-sm" onclick="markRead(${i})">✓ 已读</button>
+            ` : ''}
+            ${q.status === 'read' || q.status === 'followup' ? `
+              <button class="btn btn-sm btn-ghost" onclick="markUnread(${i})">↩</button>
+            ` : ''}
+            <button class="btn btn-sm btn-ghost" onclick="editQuestion(${i})">✎</button>
+            <button class="btn btn-sm btn-ghost" onclick="removeQuestion(${i})">🗑</button>
+            <span style="color:var(--text-secondary);font-size:12px;cursor:grab">⋮⋮</span>
+          </div>
+        </div>
+
+        <div class="qa-card-body">
+          <div class="qa-answer-section">
+            <div class="qa-answer-label">
+              📝 AI 回答
+              <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); toggleAnswerEdit(${i})" style="margin-left:8px;font-size:11px;">
+                ✎ 编辑
+              </button>
+            </div>
+            <!-- 渲染视图 -->
+            <div class="qa-answer-md" id="answerMd${i}"
+                 onclick="event.stopPropagation()"
+                 ${!q.answer ? '' : ''}>${q.answer ? renderMd(q.answer) : ''}</div>
+            <!-- 编辑视图 -->
+            <div class="qa-answer-edit" id="answerEdit${i}">
+              <textarea id="answerTa${i}"
+                        onblur="saveAnswerEdit(${i})"
+                        onclick="event.stopPropagation()">${escHtml(q.answer || '')}</textarea>
+            </div>
+            <div style="margin-top:6px;display:flex;gap:6px;">
+              <button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); pasteSingleAnswer(${i})">📋 粘贴</button>
+              ${q.status === 'pending' ? `
+                <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); markAnswered(${i})">📌 标记回答</button>
+              ` : ''}
+            </div>
+          </div>
+          ${followupHTML}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  updateQuickBar();
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateQuickBar() {
+  const pending = data.questions.filter(q => q.status === 'pending').length;
+  const answered = data.questions.filter(q => q.status === 'answered').length;
+  const total = data.questions.length;
+  const dot = document.getElementById('quickPendingDot');
+  const text = document.getElementById('quickPendingText');
+
+  dot.className = 'pending-dot ' + (pending > 0 ? 'has-pending' : 'no-pending');
+  if (total === 0) {
+    text.textContent = '暂无问题';
+  } else if (pending > 0) {
+    text.textContent = `${pending} 待回答 · ${answered} 待读 · ${total} 总计`;
+  } else {
+    text.textContent = `全部已回答 ✓ · ${total} 总计`;
+  }
+}
+
+// ========== 基础操作 ==========
+async function addQuestion() {
+  const input = document.getElementById('questionInput');
+  const text = input.value.trim();
+  if (!text) return;
+  data.questions.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    question: text,
+    answer: '',
+    status: 'pending',
+    followups: [],
+    followupOpen: false,
+    expanded: true,
+    createdAt: Date.now(),
+  });
+  input.value = '';
+  input.focus();
+  await saveData();
+  render();
+}
+
+async function addBatchQuestions() {
+  const input = document.getElementById('batchInput');
+  const lines = input.value.trim().split('\n').filter(l => l.trim());
+  if (!lines.length) return;
+  lines.forEach(line => {
+    data.questions.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      question: line.trim(),
+      answer: '',
+      status: 'pending',
+      followups: [],
+      followupOpen: false,
+      expanded: true,
+      createdAt: Date.now(),
+    });
+  });
+  input.value = '';
+  document.getElementById('batchArea').classList.remove('show');
+  document.getElementById('batchToggleBtn').textContent = '📋 批量输入模式';
+  await saveData();
+  render();
+  showToast(`✅ 已批量添加 ${lines.length} 个问题`);
+}
+
+function toggleBatch() {
+  const area = document.getElementById('batchArea');
+  const btn = document.getElementById('batchToggleBtn');
+  area.classList.toggle('show');
+  btn.textContent = area.classList.contains('show') ? '📋 关闭批量模式' : '📋 批量输入模式';
+}
+
+async function toggleCard(i) {
+  data.questions[i].expanded = !data.questions[i].expanded;
+  await saveData();
+  render();
+}
+
+// ========== Markdown 渲染 ==========
+// 配置 marked 选项
+if (typeof marked !== 'undefined') {
+  marked.setOptions({ breaks: true, gfm: true });
+}
+
+function renderMd(text) {
+  if (!text) return '';
+  if (typeof marked !== 'undefined') {
+    return marked.parse(text);
+  }
+  // fallback: 基本的 HTML 转义 + 换行
+  return escHtml(text).replace(/\n/g, '<br>');
+}
+
+// 切换回答编辑模式
+function toggleAnswerEdit(i) {
+  const md = document.getElementById('answerMd' + i);
+  const edit = document.getElementById('answerEdit' + i);
+  const ta = document.getElementById('answerTa' + i);
+  if (!md || !edit) return;
+
+  if (edit.style.display === 'block') {
+    // 切回渲染视图
+    edit.style.display = 'none';
+    md.style.display = 'block';
+    if (ta) ta.value = data.questions[i].answer || '';
+  } else {
+    // 切到编辑视图
+    md.style.display = 'none';
+    edit.style.display = 'block';
+    if (ta) {
+      ta.value = data.questions[i].answer || '';
+      ta.focus();
+    }
+  }
+}
+
+// 保存编辑并切回渲染视图
+async function saveAnswerEdit(i) {
+  const ta = document.getElementById('answerTa' + i);
+  const md = document.getElementById('answerMd' + i);
+  const edit = document.getElementById('answerEdit' + i);
+  if (!ta || !md) return;
+
+  const text = ta.value.trim();
+  data.questions[i].answer = text;
+  if (text && data.questions[i].status === 'pending') {
+    data.questions[i].status = 'answered';
+  }
+  await saveData();
+
+  // 更新渲染视图
+  md.innerHTML = text ? renderMd(text) : '';
+  // 切回渲染视图
+  edit.style.display = 'none';
+  md.style.display = 'block';
+}
+
+// 保留兼容旧接口
+async function updateAnswer(i, text) {
+  data.questions[i].answer = text || '';
+  await saveData();
+}
+
+async function markAnswered(i) {
+  data.questions[i].status = 'answered';
+  await saveData();
+  render();
+}
+
+async function markRead(i) {
+  const hasFollowups = data.questions[i].followups && data.questions[i].followups.length > 0;
+  data.questions[i].status = hasFollowups ? 'followup' : 'read';
+  await saveData();
+  render();
+  showToast('✅ 已标记为"已读完"');
+}
+
+async function markUnread(i) {
+  data.questions[i].status = data.questions[i].answer ? 'answered' : 'pending';
+  await saveData();
+  render();
+}
+
+async function editQuestion(i) {
+  const newText = prompt('编辑问题：', data.questions[i].question);
+  if (newText !== null && newText.trim()) {
+    data.questions[i].question = newText.trim();
+    await saveData();
+    render();
+  }
+}
+
+async function removeQuestion(i) {
+  if (!confirm(`确定删除「${data.questions[i].question.slice(0, 40)}...」？`)) return;
+  data.questions.splice(i, 1);
+  await saveData();
+  render();
+}
+
+async function pasteSingleAnswer(i) {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) {
+      data.questions[i].answer = text;
+      if (data.questions[i].status === 'pending') data.questions[i].status = 'answered';
+      await saveData();
+      render();
+      showToast('📋 回答已粘贴');
+    }
+  } catch(e) { showToast('⚠️ 无法读取剪贴板'); }
+}
+
+// ========== 追问 ==========
+async function toggleFollowup(i) {
+  data.questions[i].followupOpen = !data.questions[i].followupOpen;
+  await saveData();
+  render();
+  if (data.questions[i].followupOpen) {
+    setTimeout(() => {
+      const inp = document.getElementById('followupInput' + i);
+      if (inp) inp.focus();
+    }, 100);
+  }
+}
+
+async function addFollowup(i) {
+  const inp = document.getElementById('followupInput' + i);
+  if (!inp) return;
+  const text = inp.value.trim();
+  if (!text) return;
+  if (!data.questions[i].followups) data.questions[i].followups = [];
+  data.questions[i].followups.push({ question: text, answer: '' });
+  data.questions[i].followupOpen = true;
+  data.questions[i].status = 'followup';
+  inp.value = '';
+  await saveData();
+  render();
+}
+
+async function updateFollowup(qi, fi, field, value) {
+  if (data.questions[qi] && data.questions[qi].followups[fi]) {
+    data.questions[qi].followups[fi][field] = value;
+    await saveData();
+  }
+}
+
+async function removeFollowup(qi, fi) {
+  data.questions[qi].followups.splice(fi, 1);
+  if (data.questions[qi].followups.length === 0) {
+    data.questions[qi].followupOpen = false;
+    if (data.questions[qi].status === 'followup') data.questions[qi].status = 'read';
+  }
+  await saveData();
+  render();
+}
+
+// ========== 全局操作 ==========
+async function collapseAll() { data.questions.forEach(q => q.expanded = false); await saveData(); render(); }
+async function expandAll() { data.questions.forEach(q => q.expanded = true); await saveData(); render(); }
+
+async function clearAll() {
+  if (!confirm('确定要清空所有问题和回答吗？此操作不可撤销。')) return;
+  data.questions = [];
+  await saveData();
+  render();
+  showToast('🗑 已全部清空');
+}
+
+// ═══════════════════════════════════════════════════════════
+// 核心功能: 一键复制提问 → AI 回答 → 一键导入
+// ═══════════════════════════════════════════════════════════
+
+// 一键通知 AI：通过 bridge 服务器设触发标记，AI 自动检测并回答
+async function notifyAI() {
+  const pending = data.questions.filter(q => q.status === 'pending');
+  const total = data.questions.length;
+
+  if (total === 0) {
+    showToast('⚠️ 还没有问题，请先添加问题');
+    return;
+  }
+
+  if (pending.length === 0) {
+    showToast('✅ 所有问题已回答完毕');
+    return;
+  }
+
+  // 桥接模式：调 trigger API，AI 自动回答
+  if (bridgeAvailable) {
+    try {
+      const resp = await fetch(`${BRIDGE_BASE}/api/qa/trigger`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+        signal: AbortSignal.timeout(3000)
+      });
+      if (resp.ok) {
+        const result = await resp.json();
+        showToast(`🚀 已通知 AI！${result.message}`);
+        return;
+      }
+    } catch(e) { /* fallback to clipboard */ }
+  }
+
+  // 离线模式 fallback：复制触发词到剪贴板
+  const msg = `我写好了（${pending.length}个待答，共${total}个问题）`;
+  navigator.clipboard.writeText(msg).then(() => {
+    showToast(`📋 已复制！切换到 CLI 按 Ctrl+V 触发 AI 回答`);
+  }).catch(() => {
+    showToast('⚠️ 请切换到 CLI 说"我写好了"触发 AI 回答');
+  });
+}
+
+// 复制所有待回答问题到剪贴板（含 JSON 结构，方便 AI 解析）
+function copyQuestionsPrompt() {
+  const pending = data.questions.filter(q => q.status === 'pending');
+  const all = data.questions;
+
+  if (all.length === 0) {
+    showToast('⚠️ 还没有问题');
+    return;
+  }
+
+  // 构建结构化问题数据
+  const questionsPayload = all.map((q, i) => ({
+    index: i,
+    id: q.id,
+    question: q.question,
+    status: q.status,
+  }));
+
+  const pendingList = pending.map((q, i) => `${i + 1}. ${q.question}`).join('\n');
+  const allList = all.map((q, i) => `${i + 1}. [${q.status === 'pending' ? '待回答' : '已回答'}] ${q.question}`).join('\n');
+
+  const promptText = `请回答以下问题。${pending.length > 0 ? `共有 ${pending.length} 个待回答问题（共 ${all.length} 个，已完成 ${all.length - pending.length} 个）。` : '所有问题已回答完毕。'}
+
+${pending.length > 0 ? `**待回答问题：**\n${pendingList}\n\n**所有问题概览：**\n${allList}` : `**所有问题：**\n${allList}`}
+
+---
+回答要求：
+1. 对每个 **待回答** 的问题给出详细解释（通俗语言 + 类比 + 代码示例）
+2. 回答完毕后，将所有答案以 JSON 格式输出在 \`---BEGIN_ANSWERS---\` 和 \`---END_ANSWERS---\` 之间
+3. JSON 格式：{"answers": [{"id": "问题ID", "answer": "详细回答..."}, ...]}
+4. 注意：只在 JSON 中写答案，不要修改问题原文
+
+以下是完整的问题数据（含 ID）：
+\`\`\`json
+${JSON.stringify({ questions: questionsPayload }, null, 2)}
+\`\`\``;
+
+  navigator.clipboard.writeText(promptText).then(() => {
+    const pendingCount = pending.length;
+    showToast(`📋 已复制！${pendingCount > 0 ? `${pendingCount} 个待回答` : '全部已回答'}。粘贴到 CLI 让 AI 回答吧`);
+  }).catch(() => {
+    showToast('⚠️ 复制失败，请手动复制');
+  });
+}
+
+// 打开导入弹窗
+function openImportModal() {
+  document.getElementById('importTextarea').value = '';
+  document.getElementById('parseStatus').textContent = '';
+  document.getElementById('importModal').classList.add('show');
+  document.getElementById('importTextarea').focus();
+}
+
+function closeImportModal() {
+  document.getElementById('importModal').classList.remove('show');
+}
+
+// 自动检测剪贴板中的 JSON
+async function autoDetectClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    // 尝试提取 BEGIN_ANSWERS ... END_ANSWERS 之间的内容
+    const beginMatch = text.match(/---BEGIN_ANSWERS---\s*([\s\S]*?)\s*---END_ANSWERS---/);
+    if (beginMatch) {
+      document.getElementById('importTextarea').value = beginMatch[1].trim();
+      document.getElementById('parseStatus').innerHTML = '<span style="color:var(--success)">✅ 已自动提取 BEGIN_ANSWERS 区块</span>';
+      return;
+    }
+    // 尝试直接解析 JSON
+    try {
+      JSON.parse(text);
+      document.getElementById('importTextarea').value = text;
+      document.getElementById('parseStatus').innerHTML = '<span style="color:var(--success)">✅ 检测到有效 JSON</span>';
+      return;
+    } catch(e) {}
+    document.getElementById('importTextarea').value = text;
+    document.getElementById('parseStatus').innerHTML = '<span style="color:var(--warning)">⚠️ 未检测到标准格式，已粘贴原始内容</span>';
+  } catch(e) {
+    document.getElementById('parseStatus').innerHTML = '<span style="color:var(--danger)">❌ 无法读取剪贴板，请手动粘贴</span>';
+  }
+}
+
+// 导入回答
+async function importAnswers() {
+  const raw = document.getElementById('importTextarea').value.trim();
+  if (!raw) {
+    document.getElementById('parseStatus').innerHTML = '<span style="color:var(--danger)">❌ 请先粘贴 AI 回答的 JSON</span>';
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch(e) {
+    // 尝试提取 BEGIN/END 标记
+    const beginMatch = raw.match(/---BEGIN_ANSWERS---\s*([\s\S]*?)\s*---END_ANSWERS---/);
+    if (beginMatch) {
+      try {
+        parsed = JSON.parse(beginMatch[1].trim());
+      } catch(e2) {
+        document.getElementById('parseStatus').innerHTML = '<span style="color:var(--danger)">❌ JSON 解析失败，请检查格式</span>';
+        return;
+      }
+    } else {
+      document.getElementById('parseStatus').innerHTML = '<span style="color:var(--danger)">❌ JSON 解析失败，请检查格式是否正确</span>';
+      return;
+    }
+  }
+
+  // 支持两种格式: {"answers": [...]} 或 完整 qa-data.json 格式
+  let answersList;
+  if (parsed.answers && Array.isArray(parsed.answers)) {
+    answersList = parsed.answers;
+  } else if (parsed.questions && Array.isArray(parsed.questions)) {
+    // 完整 qa-data.json 格式
+    answersList = parsed.questions
+      .filter(q => q.answer)
+      .map(q => ({ id: q.id, answer: q.answer }));
+  } else if (Array.isArray(parsed)) {
+    answersList = parsed;
+  } else {
+    document.getElementById('parseStatus').innerHTML = '<span style="color:var(--danger)">❌ 无法识别的数据格式，需要 {"answers": [...]} 或 qa-data.json 格式</span>';
+    return;
+  }
+
+  let imported = 0;
+  answersList.forEach(item => {
+    const q = data.questions.find(q => q.id === item.id);
+    if (q && item.answer) {
+      q.answer = item.answer;
+      q.status = 'answered';
+      imported++;
+    }
+  });
+
+  await saveData();
+  render();
+  document.getElementById('importModal').classList.remove('show');
+  showToast(`✅ 成功导入 ${imported} 条回答！`);
+}
+
+// ========== JSON 文件导出/导入 ==========
+function exportJSON() {
+  const exportData = {
+    project: data.project,
+    version: data.version,
+    lastModified: new Date().toISOString(),
+    questions: data.questions.map(q => ({
+      id: q.id,
+      question: q.question,
+      answer: q.answer || '',
+      status: q.status,
+      followups: q.followups || [],
+      createdAt: q.createdAt,
+    }))
+  };
+
+  const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'qa-data.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('💾 qa-data.json 已下载');
+}
+
+function importJSONFile() {
+  document.getElementById('fileInput').click();
+}
+
+function handleFileLoad(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = async function(e) {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed.questions && Array.isArray(parsed.questions)) {
+        // 合并：文件中的答案覆盖本地
+        parsed.questions.forEach(fq => {
+          const localQ = data.questions.find(q => q.id === fq.id);
+          if (localQ) {
+            if (fq.answer && !localQ.answer) {
+              localQ.answer = fq.answer;
+              localQ.status = 'answered';
+            }
+          } else {
+            data.questions.push({
+              ...fq,
+              expanded: true,
+              followupOpen: false,
+            });
+          }
+        });
+        if (parsed.project) data.project = parsed.project;
+        if (parsed.version) data.version = parsed.version;
+        document.getElementById('projectName').value = data.project || '';
+        document.getElementById('versionTag').value = data.version || '';
+        await saveData();
+        render();
+        showToast(`✅ 已从文件导入 ${parsed.questions.length} 条记录`);
+      } else {
+        showToast('⚠️ 文件格式不正确');
+      }
+    } catch(e) {
+      showToast('❌ JSON 解析失败');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ========== 导出 MD ==========
+function generateExportMD() {
+  const version = data.version || '当前版本';
+  const done = data.questions.filter(q => q.status === 'read' || q.status === 'followup');
+  if (done.length === 0) return '（暂无已读完的问题）';
+
+  let md = `### ${version} 学到的\n\n`;
+  done.forEach((q, i) => {
+    if (q.answer) {
+      md += `**Q${i + 1}: ${q.question}**\n\n${q.answer}\n\n`;
+      if (q.followups && q.followups.length > 0) {
+        q.followups.forEach(f => {
+          md += `> 🔍 追问：${f.question}\n>\n> ${f.answer || '（待补充）'}\n\n`;
+        });
+      }
+      md += '---\n\n';
+    } else {
+      md += `- [ ] ${q.question}\n`;
+    }
+  });
+  return `# VibeTrace 知识点记录\n\n## 基础知识\n## 提示词技巧\n## 提示词抽象化\n## 架构与设计模式\n\n${md}`;
+}
+
+function openExportModal() {
+  document.getElementById('exportContent').textContent = generateExportMD();
+  document.getElementById('exportModal').classList.add('show');
+}
+function closeExportModal() {
+  document.getElementById('exportModal').classList.remove('show');
+}
+function copyExport() {
+  const content = document.getElementById('exportContent').textContent;
+  navigator.clipboard.writeText(content).then(() => {
+    showToast('📋 已复制到剪贴板');
+  }).catch(() => showToast('⚠️ 复制失败'));
+}
+
+document.getElementById('exportModal').addEventListener('click', function(e) {
+  if (e.target === this) closeExportModal();
+});
+document.getElementById('importModal').addEventListener('click', function(e) {
+  if (e.target === this) closeImportModal();
+});
+
+// ========== 拖拽排序 ==========
+let dragIndex = -1;
+document.addEventListener('dragstart', function(e) {
+  const card = e.target.closest('.qa-card');
+  if (!card) return;
+  dragIndex = parseInt(card.id.replace('card', ''));
+  card.style.opacity = '0.5';
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async function(e) {
+  e.preventDefault();
+  const card = e.target.closest('.qa-card');
+  if (!card || dragIndex < 0) return;
+  const targetIndex = parseInt(card.id.replace('card', ''));
+  if (dragIndex !== targetIndex && !isNaN(targetIndex)) {
+    const [moved] = data.questions.splice(dragIndex, 1);
+    data.questions.splice(targetIndex, 0, moved);
+    await saveData();
+    render();
+  }
+  dragIndex = -1;
+});
+document.addEventListener('dragend', () => { dragIndex = -1; });
+
+// ========== 键盘快捷键 ==========
+document.addEventListener('keydown', function(e) {
+  if (e.ctrlKey && e.key === 'Enter') {
+    const active = document.activeElement;
+    if (active && active.id === 'questionInput') {
+      e.preventDefault();
+      addQuestion();
+    }
+  }
+  if (e.key === 'Escape') {
+    closeExportModal();
+    closeImportModal();
+  }
+});
+
+// ========== Toast ==========
+function showToast(msg) {
+  const existing = document.querySelector('.toast');
+  if (existing) existing.remove();
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+// ========== 启动 ==========
+init();
+</script>
+
+</body>
+</html>
